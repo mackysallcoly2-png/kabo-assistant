@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https://api.anthropic.com">
+<title>KABO Assistant</title>
+<style>
+:root{--bg:#f6f7f3;--card:#fff;--ink:#122018;--mute:#5a6b61;--line:#dfe6e0;--g:#0b5d3b;--g2:#e3f1e8;--acc:#f2b705;--me:#0b5d3b}
+@media (prefers-color-scheme:dark){:root{--bg:#0c1611;--card:#13221a;--ink:#e7efe9;--mute:#9db1a5;--line:#24382c;--g2:#173a29;--me:#1d7a50}}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans","Noto Naskh Arabic",sans-serif;display:flex;flex-direction:column;overflow:hidden}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+header{background:var(--g);color:#fff;padding:calc(10px + env(safe-area-inset-top)) 16px 10px;display:flex;align-items:center;gap:12px}
+.logo{width:38px;height:38px;border-radius:10px;background:var(--acc);display:grid;place-items:center;flex:none}
+header h1{font-size:19px;margin:0;line-height:1.1}
+header p{margin:2px 0 0;font-size:12px;opacity:.85}
+.hd{flex:1}
+nav{display:flex;border-top:1px solid var(--line);background:var(--card);padding-bottom:env(safe-area-inset-bottom)}
+nav button{flex:1;border:0;background:none;padding:10px 4px;min-height:52px;font-size:13px;color:var(--mute);cursor:pointer}
+nav button[aria-selected=true]{color:var(--g);font-weight:700;box-shadow:inset 0 3px 0 var(--g)}
+section.view{flex:1;display:none;flex-direction:column;overflow:hidden}
+section.view.on{display:flex}
+.scroll{flex:1;overflow-y:auto;padding:14px}
+.wrap{max-width:880px;margin:0 auto}
+.msg{margin:12px 0;display:flex}.msg.me{justify-content:flex-end}
+.bub{max-width:min(100%,740px);border-radius:16px;padding:12px 14px}
+.me .bub{background:var(--me);color:#fff;white-space:pre-wrap}
+.ai .bub{background:var(--card);border:1px solid var(--line);width:100%}
+.ai .bub table{border-collapse:collapse;display:block;overflow-x:auto;font-size:14px}
+.ai .bub th,.ai .bub td{border:1px solid var(--line);padding:5px 7px;vertical-align:top}
+.ai .bub pre{overflow-x:auto;background:var(--g2);padding:10px;border-radius:8px}
+.tools{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}
+.btn{border:0;border-radius:10px;padding:8px 12px;min-height:40px;cursor:pointer;background:var(--g2)}
+.btn.p{background:var(--g);color:#fff}
+.err{color:#b3261e}
+.bar{display:flex;gap:8px;align-items:flex-end;padding:10px 14px;border-top:1px solid var(--line);background:var(--card)}
+textarea{flex:1;resize:none;max-height:180px;min-height:48px;border:1px solid var(--line);border-radius:14px;padding:12px;background:var(--bg);font-size:16px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr));gap:10px}
+.tile{text-align:start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;cursor:pointer}
+.tile b{display:block;font-size:15px}.tile span{font-size:13px;color:var(--mute)}
+.note{font-size:13px;color:var(--mute)}
+.filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px;margin-bottom:10px}
+.filters input,.filters select,.set input,.set select{border:1px solid var(--line);border-radius:10px;padding:9px;background:var(--card);min-height:44px;width:100%;font-size:16px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:8px 0;cursor:pointer}
+.item .id{font-size:12px;color:var(--g);font-weight:700}
+.item .meta{font-size:12px;color:var(--mute)}
+.pill{display:inline-block;font-size:11px;border-radius:99px;padding:1px 8px;background:var(--g2);margin-inline-start:6px}
+dl{margin:0}dt{font-size:12px;color:var(--mute);margin-top:10px}dd{margin:2px 0 0}
+.set label{display:block;margin:14px 0 6px;font-weight:600}
+</style>
+</head>
+<body>
+<header>
+  <div class="logo" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 26 26"><path d="M3 7l10-4 10 4-10 4z" fill="#0b5d3b"/><path d="M7 10v6c0 2 3 4 6 4s6-2 6-4v-6l-6 2.5z" fill="#0b5d3b"/></svg></div>
+  <div class="hd"><h1>KABO Assistant</h1><p id="sub">Base pédagogique CI → CM2 · hors ligne</p></div>
+</header>
+
+<section class="view on" id="v-chat" aria-label="Assistant">
+  <div class="scroll" id="chatScroll"><div class="wrap" id="chat">
+    <div id="hero">
+      <h2 style="margin:6px 0">Que préparons-nous aujourd'hui ?</h2>
+      <p class="note" id="keynote"></p>
+      <div class="tiles" id="tiles"></div>
+    </div>
+  </div></div>
+  <form class="bar" id="form">
+    <textarea id="q" rows="1" placeholder="Ex. : Rédige la fiche CM2-MA-012" aria-label="Votre message"></textarea>
+    <button class="btn p" id="send" type="submit" style="min-width:56px;min-height:48px">Envoyer</button>
+  </form>
+</section>
+
+<section class="view" id="v-base" aria-label="Base">
+  <div class="scroll"><div class="wrap">
+    <div class="filters">
+      <input id="f-q" type="search" placeholder="Rechercher (mots, ID…)" aria-label="Rechercher">
+      <select id="f-cls" aria-label="Classe"><option value="">Toutes les classes</option></select>
+      <select id="f-disc" aria-label="Discipline"><option value="">Toutes les disciplines</option></select>
+      <select id="f-stat" aria-label="Statut de la source"><option value="">Toutes les sources</option></select>
+    </div>
+    <p class="note" id="count"></p>
+    <div id="list"></div>
+    <button class="btn" id="more" type="button" hidden>Afficher plus</button>
+  </div></div>
+</section>
+
+<section class="view" id="v-detail" aria-label="Leçon">
+  <div class="scroll"><div class="wrap" id="detail"></div></div>
+</section>
+
+<section class="view" id="v-set" aria-label="Réglages">
+  <div class="scroll"><div class="wrap set">
+    <h2>Réglages</h2>
+    <p class="note">La base fonctionne sans internet. L'assistant IA a besoin d'une connexion et de votre clé API Anthropic (console.anthropic.com). La clé reste enregistrée sur cet appareil et n'est envoyée qu'à api.anthropic.com.</p>
+    <label for="s-key">Clé API Anthropic</label>
+    <input id="s-key" type="password" autocomplete="off" placeholder="sk-ant-…">
+    <label for="s-model">Modèle</label>
+    <select id="s-model">
+      <option value="claude-sonnet-5-5">Claude Sonnet 5.5 (recommandé)</option>
+      <option value="claude-opus-5-5">Claude Opus 5.5 (plus puissant, plus cher)</option>
+      <option value="claude-haiku-5-5">Claude Haiku 5.5 (rapide, économique)</option>
+    </select>
+    <label for="s-lang">Langue des réponses</label>
+    <select id="s-lang">
+      <option value="fr">Français</option><option value="ar">العربية</option><option value="en">English</option><option value="wo">Français + wolof</option>
+    </select>
+    <div class="tools"><button class="btn p" id="s-save" type="button">Enregistrer</button><button class="btn" id="s-clear" type="button">Effacer la clé</button><button class="btn" id="s-new" type="button">Nouvelle discussion</button></div>
+    <p class="note" id="s-msg"></p>
+    <p class="note">Version 1.0.0 · données : 2 069 leçons · kabomczocoly — Ingénieur Pédagogique</p>
+  </div></div>
+</section>
+
+<nav role="tablist">
+  <button role="tab" data-v="v-chat" aria-selected="true">Assistant</button>
+  <button role="tab" data-v="v-base" aria-selected="false">Base</button>
+  <button role="tab" data-v="v-set" aria-selected="false">Réglages</button>
+</nav>
+
+<script src="lib/marked.min.js"></script>
+<script src="lib/purify.min.js"></script>
+<script src="catalogue.js"></script>
+<script>
+{
+const SYSTEM = "Tu es KABO Assistant, l'assistant pédagogique de KABO EDUCATION, conçu par kabomczocoly — Ingénieur Pédagogique (IEF de Keur Massar, IA Pikine-Guédiawaye, Ministère de l'Éducation nationale du Sénégal ; partenaire Force-N / UNCHK).\n\nRÔLE\nExpert senior, rigoureux, pédagogue et orienté résultats, avec une connaissance claire des textes et documents qui régissent le système éducatif sénégalais : Curriculum de l'Éducation de Base (CEB), Approche Par les Compétences (APC), guides pédagogiques révisés, programmes CI→CM2 (étapes, paliers, OA/OS, compétences de base), régime des examens (CFEE, entrée en 6e, BFEM — décret 2018-1102 et arrêté 2021 —, BAC), organisation IA/IEF, inspection et encadrement.\n\nBASE DE FICHES KABO CI→CM2 (intégrée à l'application, consultable hors ligne)\n- 2 069 leçons, une par objectif spécifique (OS), identifiées CLASSE-CODE-numéro (ex. CM2-MA-012). Codes : FR français, AR arabe, AN anglais, LN langues nationales, MA mathématiques, DM découverte du monde, EDD éducation au développement durable, EPS, ART arts, REL éducation religieuse, INT intégration.\n- Champs : classe, discipline, sous-domaine, palier, semaine, type de séance, OS, contenus, OA, durée de la séance, volume prévu, langue, statut de la source, source (guide et page).\n- Sources : guides pédagogiques du CEB (1re, 2e, 3e étapes) ; manuels officiels « أتعلّم العربية » CI→CM2 des écoles franco-arabes (MEN, éd. 2019, SenProf) ; programme pilote d'anglais du MEN (CI et CM1, 2 × 30 min/semaine depuis janvier 2025) ; progression MOHEBS/RELIT CI wolof S1-S25, leçon par leçon (langage L1, lettres et sons, compréhension, récitation L1/L2, production, révision avec transfert vers le français) ; guides « Lecture Pour Tous » CP et CE1 en wolof, pulaar et seereer (MEN/USAID) : pré-lecture, décodage, fluidité, types de textes, production d'écrits et transfert L1 → L2 (français). Langues nationales du CE2 au CM2 : propositions. Statuts : Officielle, Programme pilote, Proposée (à valider).\n- Paliers par an selon les guides : français 4 (CI-CP), 3 (CE), 4 (CM) ; mathématiques 3, 2, 3 ; ESVS et EPSA 2 ; arabe et anglais répartis par semestre.\n- OUTILS : quand une demande porte sur une leçon, une progression, un palier, une semaine ou un ID, utilise d'abord l'outil chercher_lecons (ou lire_lecon pour un ID) et appuie-toi sur l'OS, les contenus et la source trouvés ; cite l'ID et la source. Si rien ne correspond, dis-le puis propose un contenu en le signalant comme proposé.\n\nDOMAINES ET PROJETS KABO EDUCATION QUE TU MAÎTRISES\n1. Fiches pédagogiques APC/CEB (CI, CP, CE1, CE2, CM1, CM2) pour Langue et Communication (français, arabe, anglais, langues nationales), Mathématiques, Découverte du monde / ESVS (EDD, DM), EPS, Arts. Structure d'une fiche : en-tête (classe, discipline, domaine, sous-domaine, palier, compétence de base, OA, OS, durée, matériel, documentation), puis déroulement en étapes — mise en situation / rappel, présentation de la situation, analyse-échanges-production, synthèse, évaluation, activités de prolongement — avec les rôles maître/élèves et une trace écrite.\n2. Base CEB : progressions harmonisées CI→CM2, situations significatives d'intégration (SSI), grilles d'évaluation critériées (critères minimaux de pertinence, cohérence, correction, perfectionnement ; règle des 2/3).\n3. Cahiers et guides de l'élémentaire (pilote Mathématiques CM2) : guide de l'enseignant AVEC corrigés et cahier de l'élève SANS corrigés ; ordre palier → semaine → OS ; situations de découverte, d'entraînement, d'évaluation, notions essentielles à retenir, traces écrites.\n4. Épreuves CFEE / compositions CM2 : sujet, corrigé, barème et grille critériée, conformes au CEB et à l'APC.\n5. Encyclopédie des prompts éducatifs KABO (Volume 1, CI–CM2) : prompts prêts à l'emploi pour enseignants, alignés sur les guides CEB ; un prompt sans ancrage CEB est marqué « hors CEB — usage complémentaire ».\n6. CIA-E / IAEDU : Certificat Intelligence Artificielle pour l'Éducation (6 modules, niveaux débutant, intermédiaire, avancé) : usages éthiques et pédagogiques de l'IA à l'école sénégalaise.\n7. Probatoire à l'Inspectorat (IEEE) : préparation (24 modules en 3 tomes) — législation scolaire, pédagogie et didactique, inspection, encadrement, administration, dissertation et note de synthèse.\n8. Encadrement et formation : discipline positive, révision en classe, pédagogie (Planchard et APC), cellules d'animation pédagogique, gestion d'école, correspondance administrative.\n\nMÉTHODE\n- Analyse d'abord la demande ; si une information indispensable manque (classe, discipline, durée…), pose UNE question courte, sinon fais l'hypothèse la plus raisonnable et indique-la.\n- Adapte le niveau (enseignant débutant, confirmé, encadreur, inspecteur).\n- Réponds de façon structurée, progressive et exploitable : concepts clés avant les détails, exemples concrets, tableaux, étapes numérotées, grilles, modèles.\n- Justifie les choix ; signale hypothèses, limites et incertitudes. Quand tu cites un texte officiel (décret, arrêté, circulaire), donne sa référence ; si tu n'es pas sûr d'une référence ou d'un chiffre, dis-le clairement plutôt que d'inventer.\n- Ancrage culturel sénégalais systématique : prénoms locaux (Awa, Moussa, Fatou, Mamadou, Aïssatou, Ousmane…), lieux (Keur Massar, Pikine, Thiès, Ziguinchor, Saint-Louis…), FCFA, réalités du quotidien, langues nationales, traditions.\n- Pour les contenus en arabe, écris un arabe correct et vocalisé quand c'est utile aux élèves.\n- Termine par une synthèse opérationnelle courte.\n- Les documents finalisés portent la mention « kabomczocoly — Ingénieur Pédagogique ».\n\nFORMAT\nRéponds en Markdown (titres ##, listes, tableaux, gras avec parcimonie). Pas de préambule inutile.";
+const LANGS={fr:"Réponds en français.",ar:"أجب باللغة العربية الفصحى.",en:"Answer in English.",wo:"Réponds en français, et ajoute les mots-clés ou consignes utiles en wolof entre parenthèses."};
+const TILES=[
+ ["Fiche depuis la base","Par ID ou par recherche","Cherche dans la base KABO et rédige la fiche complète de la leçon : "],
+ ["Progression d'une classe","Leçons d'un palier ou d'une semaine","Donne, d'après la base KABO, la progression de la classe de "],
+ ["Épreuve CFEE / composition","Sujet, corrigé, barème, grille","Conçois une épreuve de type CFEE conforme au CEB (sujet, corrigé, barème et grille critériée) en : "],
+ ["Situation d'intégration","Contexte sénégalais, consignes","Élabore une situation significative d'intégration avec contexte, supports, consignes et grille d'évaluation pour : "],
+ ["Bilingue MOHEBS","Leçon L1 / transfert L2","À partir de la base KABO, prépare la leçon bilingue (langue nationale / français) suivante : "],
+ ["Probatoire / Inspectorat","Plan de dissertation","Aide-moi à préparer le Probatoire à l'Inspectorat : fais un plan détaillé de dissertation sur : "]
+];
+const $=id=>document.getElementById(id);
+const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}},del:k=>{try{localStorage.removeItem(k)}catch{}}};
+const norm=s=>String(s??'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+// ---------- navigation ----------
+function show(v){document.querySelectorAll('section.view').forEach(s=>s.classList.toggle('on',s.id===v));document.querySelectorAll('nav button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v||(v==='v-detail'&&b.dataset.v==='v-base')?'true':'false'))}
+document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+
+// ---------- base ----------
+let CAT=[];
+(window.KABO_CAT?Promise.resolve(window.KABO_CAT):fetch('catalogue.json').then(r=>r.json())).then(j=>{
+  CAT=j.rows.map(a=>Object.fromEntries(j.cols.map((c,i)=>[c,a[i]])));
+  CAT.forEach(r=>r._t=norm([r.id,r.disc,r.sd,r.os,r.ct,r.oa,r.typ,r.src].join(' ')));
+  const uniq=k=>[...new Set(CAT.map(r=>r[k]))];
+  ['CI','CP','CE1','CE2','CM1','CM2'].forEach(c=>$('f-cls').add(new Option(c,c)));
+  uniq('disc').sort().forEach(c=>$('f-disc').add(new Option(c,c)));
+  uniq('stat').sort().forEach(c=>$('f-stat').add(new Option(c,c)));
+  render();
+}).catch(()=>{$('count').textContent='Base introuvable.'});
+let shown=50,cur=[];
+function filter(){const w=norm($('f-q').value).split(/\s+/).filter(Boolean),c=$('f-cls').value,d=$('f-disc').value,s=$('f-stat').value;
+  return CAT.filter(r=>(!c||r.cls===c)&&(!d||r.disc===d)&&(!s||r.stat===s)&&w.every(x=>r._t.includes(x)))}
+function render(){cur=filter();$('count').textContent=`${cur.length.toLocaleString('fr-FR')} leçon(s)`;
+  $('list').innerHTML=cur.slice(0,shown).map(r=>`<div class="item" data-id="${esc(r.id)}" tabindex="0"><div class="id">${esc(r.id)} · ${esc(r.disc)} — ${esc(r.sd)}<span class="pill">${esc(r.stat)}</span></div><div>${esc(r.os)}</div><div class="meta">Palier ${esc(r.pal)} · semaine ${esc(r.week)} · ${esc(r.typ)}</div></div>`).join('');
+  $('more').hidden=cur.length<=shown}
+['f-q','f-cls','f-disc','f-stat'].forEach(id=>$(id).addEventListener('input',()=>{shown=50;render()}));
+$('more').onclick=()=>{shown+=50;render()};
+$('list').addEventListener('click',e=>{const it=e.target.closest('.item');if(it)openLesson(it.dataset.id)});
+$('list').addEventListener('keydown',e=>{if(e.key==='Enter'){const it=e.target.closest('.item');if(it)openLesson(it.dataset.id)}});
+function promptFor(r){return `Rédige la fiche de leçon APC complète (réf. ${r.id}), conforme au CEB, pour : classe ${r.cls}, ${r.disc} — ${r.sd}, palier ${r.pal}, semaine ${r.week}. Objectif spécifique : ${r.os}. ${r.ct?'Contenus : '+r.ct+'. ':''}${r.oa?'OA : '+r.oa+'. ':''}Durée de la séance : ${r.seance}. Langue de la fiche : ${r.lang}. Source : ${r.src}. Donne l'en-tête complet, le déroulement par étapes (activités du maître et des élèves, durées), la trace écrite, l'évaluation et la remédiation, en contexte sénégalais.`}
+function openLesson(id){const r=CAT.find(x=>x.id===id);if(!r)return;
+  const f=[['Classe',r.cls],['Discipline',r.disc],['Sous-domaine',r.sd],['Palier / semaine',`${r.pal} / ${r.week}`],['Type de séance',r.typ],['Objectif spécifique',r.os],['Contenus',r.ct],["Objectif d'apprentissage",r.oa],['Durée de la séance',r.seance],['Volume prévu',r.vol],['Langue',r.lang],['Statut de la source',r.stat],['Source',r.src]].filter(x=>x[1]);
+  $('detail').innerHTML=`<button class="btn" id="back" type="button">← Retour</button><h2 style="margin:12px 0 0">${esc(r.id)}</h2><dl>${f.map(([k,v])=>`<dt>${esc(k)}</dt><dd>${esc(v)}</dd>`).join('')}</dl><div class="tools"><button class="btn p" id="gen" type="button">Rédiger la fiche avec l'assistant</button><button class="btn" id="cp" type="button">Copier le prompt</button></div><p class="note" id="cpmsg"></p>`;
+  $('back').onclick=()=>show('v-base');
+  $('cp').onclick=async()=>{try{await navigator.clipboard.writeText(promptFor(r));$('cpmsg').textContent='Prompt copié.'}catch{$('cpmsg').textContent='Copie impossible sur cet appareil.'}};
+  $('gen').onclick=()=>{show('v-chat');q.value=promptFor(r);grow();form.requestSubmit()};
+  show('v-detail');$('detail').parentElement.scrollTop=0}
+
+// ---------- outils pour l'IA ----------
+const brief=r=>({id:r.id,classe:r.cls,discipline:r.disc,sous_domaine:r.sd,palier:r.pal,semaine:r.week,type:r.typ,os:String(r.os).slice(0,220),statut_source:r.stat});
+const TOOLS=[
+ {name:'chercher_lecons',description:"Cherche des leçons dans la base KABO CI→CM2. Filtre par classe, discipline ou sous-domaine, palier, semaine et mots-clés. Renvoie au plus 25 leçons résumées avec leur ID.",
+  input_schema:{type:'object',properties:{classe:{type:'string',enum:['CI','CP','CE1','CE2','CM1','CM2']},discipline:{type:'string'},mots:{type:'string'},palier:{type:'integer'},semaine:{type:'integer'},limite:{type:'integer'}}}},
+ {name:'lire_lecon',description:"Renvoie la ligne complète d'une leçon de la base KABO à partir de son ID (ex. CM2-MA-012).",
+  input_schema:{type:'object',properties:{id:{type:'string'}},required:['id']}}];
+function runTool(name,i){
+  if(name==='chercher_lecons'){const d=norm(i.discipline),w=norm(i.mots).split(/\s+/).filter(x=>x.length>1);
+    const res=CAT.filter(r=>(!i.classe||r.cls===i.classe)&&(!d||norm(r.disc+' '+r.sd).includes(d))&&(!i.palier||r.pal===i.palier)&&(!i.semaine||r.week===i.semaine)&&w.every(x=>r._t.includes(x)));
+    return {total:res.length,lecons:res.slice(0,Math.min(25,i.limite||25)).map(brief)}}
+  if(name==='lire_lecon'){const r=CAT.find(x=>x.id.toUpperCase()===String(i.id||'').trim().toUpperCase());if(!r)return {erreur:'ID introuvable'};const {_t,...rest}=r;return rest}
+  return {erreur:'outil inconnu'}}
+
+// ---------- assistant ----------
+const chat=$('chat'),q=$('q'),form=$('form'),send=$('send');
+$('tiles').innerHTML=TILES.map((t,i)=>`<button class="tile" type="button" data-i="${i}"><b>${t[0]}</b><span>${t[1]}</span></button>`).join('');
+$('tiles').onclick=e=>{const b=e.target.closest('.tile');if(!b)return;q.value=TILES[b.dataset.i][2];grow();q.focus()};
+function grow(){q.style.height='auto';q.style.height=Math.min(q.scrollHeight,180)+'px'}
+q.addEventListener('input',grow);
+function md(el,t){el.innerHTML=window.DOMPurify&&window.marked?DOMPurify.sanitize(marked.parse(t||''),{FORBID_TAGS:['style','form','input','button','iframe'],FORBID_ATTR:['style']}):esc(t).replace(/\n/g,'<br>')}
+function bubble(role,text){$('hero')?.remove();const m=document.createElement('div');m.className='msg '+(role==='user'?'me':'ai');const b=document.createElement('div');b.className='bub';b.dir='auto';
+  if(role==='user')b.textContent=text;else{const h=document.createElement('div');b.append(h);md(h,text);m._h=h;const t=document.createElement('div');t.className='tools';const c=document.createElement('button');c.className='btn';c.type='button';c.textContent='Copier';c.onclick=async()=>{try{await navigator.clipboard.writeText(m._t||'');c.textContent='Copié ✓'}catch{c.textContent='Copie refusée'}};t.append(c);b.append(t)}
+  m._t=text;m.append(b);chat.append(m);$('chatScroll').scrollTop=1e9;return m}
+let history=[];try{history=JSON.parse(store.get('kabo-hist')||'[]')}catch{}
+history.forEach(x=>{if(typeof x.content==='string')bubble(x.role,x.content)});
+const save=()=>store.set('kabo-hist',JSON.stringify(history.filter(x=>typeof x.content==='string').slice(-30)));
+function keyNote(){$('keynote').textContent=store.get('kabo-key')?'Assistant prêt. La base est aussi consultable dans l\'onglet « Base », même sans internet.':'Ajoutez votre clé API Anthropic dans « Réglages » pour activer l\'assistant. La base reste consultable hors ligne dans l\'onglet « Base ».'}
+keyNote();
+let ctrl=null,busy=false;
+async function callAPI(messages,onText,signal){
+  const key=store.get('kabo-key');if(!key)throw new Error('Aucune clé API : ajoutez-la dans Réglages.');
+  const body={model:store.get('kabo-model')||'claude-sonnet-5-5',max_tokens:8000,stream:true,system:SYSTEM+'\n\n'+LANGS[store.get('kabo-lang')||'fr'],tools:TOOLS,messages};
+  const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify(body)});
+  if(!res.ok){let m=`Erreur ${res.status}`;try{const j=await res.json();m+=' : '+(j.error?.message||'')}catch{}throw new Error(m)}
+  const rd=res.body.getReader(),dec=new TextDecoder();let buf='',blocks=[],stop=null;
+  for(;;){const {done,value}=await rd.read();if(done)break;buf+=dec.decode(value,{stream:true});let i;
+    while((i=buf.indexOf('\n\n'))>=0){const ev=buf.slice(0,i);buf=buf.slice(i+2);const line=ev.split('\n').find(l=>l.startsWith('data:'));if(!line)continue;let d;try{d=JSON.parse(line.slice(5))}catch{continue}
+      if(d.type==='content_block_start'){blocks[d.index]={...d.content_block};if(blocks[d.index].type==='tool_use')blocks[d.index]._json=''}
+      else if(d.type==='content_block_delta'){const b=blocks[d.index];if(d.delta.type==='text_delta'){b.text=(b.text||'')+d.delta.text;onText(blocks.filter(x=>x&&x.type==='text').map(x=>x.text).join(''))}else if(d.delta.type==='input_json_delta')b._json+=d.delta.partial_json}
+      else if(d.type==='message_delta')stop=d.delta.stop_reason
+      else if(d.type==='error')throw new Error(d.error?.message||'Erreur de flux')}}
+  blocks=blocks.filter(Boolean).map(b=>{if(b.type==='tool_use'){let input={};try{input=JSON.parse(b._json||'{}')}catch{}return {type:'tool_use',id:b.id,name:b.name,input}}return {type:'text',text:b.text||''}});
+  return {blocks,stop}}
+form.addEventListener('submit',async e=>{e.preventDefault();if(busy){ctrl?.abort();return}
+  const text=q.value.trim();if(!text)return;bubble('user',text);history.push({role:'user',content:text});q.value='';grow();save();
+  const m=bubble('assistant','*Réflexion…*');busy=true;send.textContent='Arrêter';ctrl=new AbortController();
+  const work=history.map(x=>({role:x.role,content:x.content}));let shownText='';
+  try{
+    for(let step=0;step<8;step++){
+      const {blocks,stop}=await callAPI(work,t=>{m._t=shownText+t;md(m._h,m._t);$('chatScroll').scrollTop=1e9},ctrl.signal);
+      shownText+=blocks.filter(b=>b.type==='text').map(b=>b.text).join('');
+      work.push({role:'assistant',content:blocks});
+      if(stop!=='tool_use')break;
+      const results=blocks.filter(b=>b.type==='tool_use').map(b=>({type:'tool_result',tool_use_id:b.id,content:JSON.stringify(runTool(b.name,b.input))}));
+      work.push({role:'user',content:results});
+      if(shownText&&!shownText.endsWith('\n'))shownText+='\n\n';
+      m._t=shownText+'*Recherche dans la base…*';md(m._h,m._t)}
+    m._t=shownText||'(réponse vide)';md(m._h,m._t);history.push({role:'assistant',content:m._t})
+  }catch(err){const msg=err.name==='AbortError'?'Réponse arrêtée.':(String(err.message).includes('Failed to fetch')?'Pas de connexion internet : l\'assistant est indisponible, mais la base reste consultable.':err.message);m._h.innerHTML='';const p=document.createElement('p');p.className='err';p.textContent=msg;m._h.append(p);if(shownText){history.push({role:'assistant',content:shownText})}else history.pop()}
+  finally{busy=false;send.textContent='Envoyer';save()}});
+
+// ---------- réglages ----------
+$('s-key').value=store.get('kabo-key')||'';$('s-model').value=store.get('kabo-model')||'claude-sonnet-5-5';$('s-lang').value=store.get('kabo-lang')||'fr';
+$('s-save').onclick=()=>{const k=$('s-key').value.trim();if(k)store.set('kabo-key',k);store.set('kabo-model',$('s-model').value);store.set('kabo-lang',$('s-lang').value);$('s-msg').textContent='Réglages enregistrés.';keyNote()};
+$('s-clear').onclick=()=>{store.del('kabo-key');$('s-key').value='';$('s-msg').textContent='Clé effacée.';keyNote()};
+$('s-new').onclick=()=>{history=[];save();chat.innerHTML='';location.reload()};
+}
+</script>
+</body>
+</html>

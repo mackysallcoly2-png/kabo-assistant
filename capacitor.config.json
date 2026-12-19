@@ -1,0 +1,8 @@
+{
+  "appId": "sn.kabo.assistant",
+  "appName": "KABO Assistant",
+  "webDir": "www",
+  "android": {
+    "allowMixedContent": false
+  }
+}
