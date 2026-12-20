@@ -29,6 +29,10 @@ jobs:
           npx cap add android
           npx @capacitor/assets generate --android --iconBackgroundColor '#0b5d3b' --splashBackgroundColor '#0b5d3b' || echo "Icônes par défaut conservées"
           npx cap sync android
+      - name: Utiliser une signature fixe (mises à jour possibles par-dessus)
+        run: |
+          mkdir -p ~/.android
+          cp signing/debug.keystore ~/.android/debug.keystore
       - name: Compiler l'APK
         working-directory: android
         run: |
