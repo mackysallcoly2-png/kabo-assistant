@@ -109,7 +109,7 @@ dl{margin:0}dt{font-size:12px;color:var(--mute);margin-top:10px}dd{margin:2px 0 
     </select>
     <div class="tools"><button class="btn p" id="s-save" type="button">Enregistrer</button><button class="btn" id="s-test" type="button">Tester la clé</button><button class="btn" id="s-clear" type="button">Effacer la clé</button><button class="btn" id="s-new" type="button">Nouvelle discussion</button></div>
     <p class="note" id="s-msg"></p>
-    <p class="note">Version 1.0.2 · données : 2 069 leçons · kabomczocoly — Ingénieur Pédagogique</p>
+    <p class="note">Version 1.0.3 · données : 2 069 leçons · kabomczocoly — Ingénieur Pédagogique</p>
   </div></div>
 </section>
 
@@ -206,7 +206,7 @@ let ctrl=null,busy=false,paintT=null,lastPaint=0;
 function paint(m){if(paintT)return;const wait=Math.max(0,400-(Date.now()-lastPaint));paintT=setTimeout(()=>{paintT=null;lastPaint=Date.now();md(m._h,m._t);const s=$('chatScroll');if(s.scrollHeight-s.scrollTop-s.clientHeight<200)s.scrollTop=s.scrollHeight},wait)}
 function flush(m){if(paintT){clearTimeout(paintT);paintT=null}lastPaint=Date.now();md(m._h,m._t)}
 async function callAPI(messages,onText,signal){
-  const key=store.get('kabo-key');if(!key)throw new Error('Aucune clé API : ajoutez-la dans Réglages.');
+  const key=cleanKey(store.get('kabo-key'));if(!key)throw new Error('Aucune clé API enregistrée : ouvrez « Réglages », collez votre clé (sk-ant-…) puis appuyez sur « Tester la clé ».');
   const body={model:store.get('kabo-model')||'claude-sonnet-5-5',max_tokens:16000,stream:true,system:SYSTEM+'\n\n'+LANGS[store.get('kabo-lang')||'fr'],tools:TOOLS,messages};
   const res=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',signal,headers:{'content-type':'application/json','x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify(body)});
   if(!res.ok){let m=`Erreur ${res.status}`;try{const j=await res.json();m+=' : '+(j.error?.message||'')}catch{}throw new Error(m)}
@@ -239,10 +239,15 @@ form.addEventListener('submit',async e=>{e.preventDefault();if(busy){ctrl?.abort
 
 // ---------- réglages ----------
 $('s-key').value=store.get('kabo-key')||'';$('s-model').value=store.get('kabo-model')||'claude-sonnet-5-5';$('s-lang').value=store.get('kabo-lang')||'fr';
-$('s-save').onclick=()=>{const k=$('s-key').value.trim();if(k)store.set('kabo-key',k);store.set('kabo-model',$('s-model').value);store.set('kabo-lang',$('s-lang').value);$('s-msg').textContent='Réglages enregistrés.';keyNote()};
-$('s-test').onclick=async()=>{const k=$('s-key').value.trim();if(!k){$('s-msg').textContent='Collez d\'abord la clé.';return}$('s-msg').textContent='Test en cours…';
+const cleanKey=v=>String(v||'').replace(/[^\x21-\x7E]/g,'');
+function saveKey(){const k=cleanKey($('s-key').value);if(!k)return false;store.set('kabo-key',k);if($('s-key').value!==k)$('s-key').value=k;
+  const ok=store.get('kabo-key')===k;$('s-msg').textContent=!ok?'✗ Impossible d\'enregistrer la clé sur cet appareil.':(k.startsWith('sk-ant-')?'✓ Clé enregistrée automatiquement.':'⚠ Clé enregistrée, mais elle ne commence pas par « sk-ant- » : vérifiez que vous avez collé la bonne clé.');keyNote();return ok}
+$('s-key').addEventListener('input',saveKey);$('s-key').addEventListener('change',saveKey);
+$('s-model').addEventListener('change',()=>store.set('kabo-model',$('s-model').value));$('s-lang').addEventListener('change',()=>store.set('kabo-lang',$('s-lang').value));
+$('s-save').onclick=()=>{saveKey();store.set('kabo-model',$('s-model').value);store.set('kabo-lang',$('s-lang').value);$('s-msg').textContent='Réglages enregistrés.';keyNote()};
+$('s-test').onclick=async()=>{const k=cleanKey($('s-key').value);if(!k){$('s-msg').textContent='Collez d\'abord la clé.';return}saveKey();$('s-msg').textContent='Test en cours…';
   try{const r=await fetch('https://api.anthropic.com/v1/messages',{method:'POST',headers:{'content-type':'application/json','x-api-key':k,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'},body:JSON.stringify({model:$('s-model').value,max_tokens:20,messages:[{role:'user',content:'Réponds seulement : OK'}]})});
-  const j=await r.json().catch(()=>({}));$('s-msg').textContent=r.ok?'✓ Clé valide : le modèle '+$('s-model').value+' répond. Pensez à Enregistrer.':'✗ Erreur '+r.status+' : '+(j.error?.message||'réponse inattendue')}
+  const j=await r.json().catch(()=>({}));$('s-msg').textContent=r.ok?'✓ Clé valide et enregistrée : le modèle '+$('s-model').value+' répond. Vous pouvez demander une fiche.':'✗ Erreur '+r.status+' : '+(j.error?.message||'réponse inattendue')}
   catch(e){$('s-msg').textContent='✗ Impossible de joindre api.anthropic.com : vérifiez internet ('+e.message+').'}};
 $('s-clear').onclick=()=>{store.del('kabo-key');$('s-key').value='';$('s-msg').textContent='Clé effacée.';keyNote()};
 $('s-new').onclick=()=>{history=[];save();chat.innerHTML='';location.reload()};
